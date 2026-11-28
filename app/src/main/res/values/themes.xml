@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- The app draws its own theme (light, or SILENT STAGE) in Compose; this only frames the window. -->
+    <style name="Theme.CRATE" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/crate_window</item>
+        <item name="android:colorAccent">#FF4F00</item>
+    </style>
+</resources>

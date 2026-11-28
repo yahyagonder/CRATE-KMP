@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown by the system before Compose draws its first frame; matches the light theme. -->
+    <color name="crate_window">#FFF6F5F0</color>
+</resources>
