@@ -17,6 +17,7 @@ import com.inkcreative.crate.engine.ArchiveEngineRegistry
 import com.inkcreative.crate.models.ArchiveDescriptor
 import com.inkcreative.crate.models.ArchiveFormat
 import com.inkcreative.crate.models.PeekContent
+import com.inkcreative.crate.platform.PlatformFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +50,7 @@ class EngineReadTest {
     }
 
     private fun inspect(name: String): ArchiveDescriptor = runBlocking {
-        registry.inspect(Uri.fromFile(File(folder, name))).also { archive ->
+        registry.inspect(PlatformFile(Uri.fromFile(File(folder, name)))).also { archive ->
             Log.i("CRATE-TEST", "$name → ${archive.badge} · ${archive.spec} · ${archive.entries.size} entries · encrypted=${archive.isEncrypted} · cipher=${archive.cipher} · notes=${archive.notes}")
             for (entry in archive.entries.take(6)) {
                 Log.i("CRATE-TEST", "    ${entry.path} · ${entry.uncompressedBytes} → ${entry.compressedBytes} · ${entry.method} · ${entry.modified}")

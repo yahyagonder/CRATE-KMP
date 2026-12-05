@@ -1,18 +1,32 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+# Gradle & Kotlin caches / build outputs
+build/
+**/build/
+.gradle/
+.kotlin/
+.externalNativeBuild/
+.cxx/
+captures/
 
-# Native sources fetched by src/main/cpp/cmake/FetchVendor.cmake
+# IDE & OS metadata
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+.claude/
+
+# Local config, signing keys & credentials
+local.properties
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# Temporary packaging, logs & scratch files
+dist/
+tmp/
+*.log
+*.hprof
+*.bak
+
+# Native sources fetched by app/src/main/cpp/cmake/FetchVendor.cmake
 /app/src/main/cpp/vendor

@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "CRATE"
 include(":app")
+include(":composeApp")

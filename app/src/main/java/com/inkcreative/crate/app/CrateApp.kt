@@ -28,6 +28,7 @@ class CrateApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        AndroidAppContext.init(this)
         // Scratch files never outlive the process that made them.
         thread(name = "crate-cache-purge") { Documents.purgeCaches() }
     }

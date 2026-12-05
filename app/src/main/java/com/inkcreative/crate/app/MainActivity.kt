@@ -18,7 +18,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
-import com.inkcreative.crate.designsystem.Haptics
+import com.inkcreative.crate.platform.PlatformFile
+import com.inkcreative.crate.platform.PlatformHaptics
 import com.inkcreative.crate.viewmodels.CrateViewModel
 
 class MainActivity : ComponentActivity() {
@@ -27,7 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Haptics.attach(window.decorView)
+        PlatformHaptics.attach(window.decorView)
         setContent {
             // System bar icons follow CRATE's own theme, not the system's.
             val dark = AppSettings.isSilentStage
@@ -48,6 +49,6 @@ class MainActivity : ComponentActivity() {
     private fun open(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val uri: Uri = intent.data ?: return
-        model.openArchive(uri)
+        model.openArchive(PlatformFile(uri))
     }
 }
