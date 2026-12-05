@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-141413?style=flat-square)](LICENSE)
 
 > **Contest Entry:** Built for the **JetBrains Kotlin Multiplatform Contest 2026/2027**.  
-> 🎬 **[Watch the Demo Video](YOUR_DEMO_VIDEO_LINK_HERE)**
+> 🎬 **[Watch the Demo Video](https://youtu.be/9wk-nLk15MU)**
 
 ---
 
