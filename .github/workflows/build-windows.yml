@@ -1,0 +1,183 @@
+name: Build Windows Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Application version (x.y.z)"
+        required: true
+        default: "1.0.0"
+        type: string
+      build_msix:
+        description: "Also package an unsigned .msix via makeappx.exe"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Resolve package versions
+        shell: pwsh
+        run: |
+          $raw = "${{ github.event.inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($raw)) {
+            $refName = "${{ github.ref_name }}"
+            $raw = $refName -replace '^v', ''
+          }
+          if ($raw -notmatch '^\d+\.\d+\.\d+$') {
+            $raw = "1.0.0"
+          }
+          "APP_VERSION=$raw" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "MSIX_VERSION=$raw.0" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build Windows MSI installer
+        shell: pwsh
+        run: |
+          .\gradlew.bat :composeApp:packageMsi "-Pcrate.packageVersion=$env:APP_VERSION" --no-daemon
+
+      - name: Build portable Windows app-image
+        shell: pwsh
+        run: |
+          .\gradlew.bat :composeApp:createDistributable "-Pcrate.packageVersion=$env:APP_VERSION" --no-daemon
+          New-Item -ItemType Directory -Force -Path "composeApp/build/distributions" | Out-Null
+          $zipPath = "composeApp/build/distributions/CRATE-$env:APP_VERSION-windows-x64.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "composeApp/build/compose/binaries/main/app/CRATE/*" -DestinationPath $zipPath
+
+      - name: Upload Windows MSI artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: CRATE-Windows-MSI
+          path: composeApp/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+
+      - name: Upload portable Windows app-image zip
+        uses: actions/upload-artifact@v6
+        with:
+          name: CRATE-Windows-AppImage
+          path: composeApp/build/distributions/CRATE-*-windows-x64.zip
+          if-no-files-found: error
+
+      - name: Package optional MSIX bundle
+        if: ${{ inputs.build_msix == true }}
+        shell: powershell
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.PUBLISHER_DISPLAY_NAME }}
+          MSIX_PUBLISHER: ${{ secrets.MSIX_PUBLISHER }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $identityName = if ([string]::IsNullOrWhiteSpace($env:MSIX_IDENTITY_NAME)) { "InkCreative.CRATE" } else { $env:MSIX_IDENTITY_NAME }
+          $publisherDisplay = if ([string]::IsNullOrWhiteSpace($env:PUBLISHER_DISPLAY_NAME)) { "Yahya G$([char]0x00F6)nder" } else { $env:PUBLISHER_DISPLAY_NAME }
+          $publisher = if ([string]::IsNullOrWhiteSpace($env:MSIX_PUBLISHER)) { "CN=InkCreativePlaceholder" } else { $env:MSIX_PUBLISHER }
+
+          $identityNameXml = [System.Security.SecurityElement]::Escape($identityName)
+          $publisherDisplayXml = [System.Security.SecurityElement]::Escape($publisherDisplay)
+          $publisherXml = [System.Security.SecurityElement]::Escape($publisher)
+
+          $stage = "composeApp/build/msix-stage"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path "$stage/Assets" | Out-Null
+          Copy-Item -Path "composeApp/build/compose/binaries/main/app/CRATE/*" -Destination $stage -Recurse
+
+          Add-Type -AssemblyName System.Drawing
+          $masterPath = (Resolve-Path "packaging/icons/crate-icon-1024.png").Path
+          $assetsPath = (Resolve-Path "$stage/Assets").Path
+          $master = [System.Drawing.Image]::FromFile($masterPath)
+          try {
+            $targets = @{
+              "Square44x44Logo.png" = 44
+              "StoreLogo.png" = 50
+              "Square150x150Logo.png" = 150
+            }
+            foreach ($entry in $targets.GetEnumerator()) {
+              $size = $entry.Value
+              $bmp = New-Object System.Drawing.Bitmap($size, $size)
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              try {
+                $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+                $g.DrawImage($master, 0, 0, $size, $size)
+              } finally {
+                $g.Dispose()
+              }
+              $bmp.Save((Join-Path $assetsPath $entry.Key), [System.Drawing.Imaging.ImageFormat]::Png)
+              $bmp.Dispose()
+            }
+          } finally {
+            $master.Dispose()
+          }
+
+          $manifest = @"
+          <?xml version="1.0" encoding="utf-8"?>
+          <Package
+            xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+            xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+            xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+            IgnorableNamespaces="uap rescap">
+            <Identity Name="$identityNameXml" Publisher="$publisherXml" Version="$env:MSIX_VERSION" ProcessorArchitecture="x64" />
+            <Properties>
+              <DisplayName>CRATE</DisplayName>
+              <PublisherDisplayName>$publisherDisplayXml</PublisherDisplayName>
+              <Logo>Assets\StoreLogo.png</Logo>
+            </Properties>
+            <Dependencies>
+              <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+            </Dependencies>
+            <Resources>
+              <Resource Language="en-US" />
+              <Resource Language="tr-TR" />
+              <Resource Language="es-ES" />
+            </Resources>
+            <Applications>
+              <Application Id="CRATE" Executable="CRATE.exe" EntryPoint="Windows.FullTrustApplication">
+                <uap:VisualElements
+                  DisplayName="CRATE"
+                  Description="CRATE $([char]0x2014) Archive Inspector and Packer"
+                  BackgroundColor="transparent"
+                  Square150x150Logo="Assets\Square150x150Logo.png"
+                  Square44x44Logo="Assets\Square44x44Logo.png" />
+              </Application>
+            </Applications>
+            <Capabilities>
+              <rescap:Capability Name="runFullTrust" />
+            </Capabilities>
+          </Package>
+          "@
+          $manifestPath = Join-Path (Resolve-Path $stage).Path "AppxManifest.xml"
+          [System.IO.File]::WriteAllText($manifestPath, $manifest, (New-Object System.Text.UTF8Encoding($false)))
+
+          $makeAppx = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makeAppx) {
+            throw "makeappx.exe not found in Windows SDK"
+          }
+          $msixOut = "composeApp/build/distributions/CRATE-$env:MSIX_VERSION-x64.msix"
+          & $makeAppx.FullName pack /d $stage /p $msixOut /o
+          if ($LASTEXITCODE -ne 0) {
+            throw "makeappx.exe failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Upload optional Windows MSIX artifact
+        if: ${{ inputs.build_msix == true }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: CRATE-Windows-MSIX
+          path: composeApp/build/distributions/CRATE-*-x64.msix
+          if-no-files-found: error

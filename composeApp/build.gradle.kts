@@ -91,9 +91,36 @@ compose.desktop {
         mainClass = "com.inkcreative.crate.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "CRATE"
-            packageVersion = "1.0.0"
+            packageVersion = providers.gradleProperty("crate.packageVersion").orElse("1.0.0").get()
+            description = "CRATE — Archive Inspector and Packer"
+            vendor = "Yahya Gönder"
+            modules(
+                "java.desktop",
+                "java.instrument",
+                "java.prefs",
+                "jdk.charsets",
+                "jdk.unsupported",
+            )
+
+            windows {
+                iconFile.set(rootProject.file("packaging/icons/crate.ico"))
+                menu = true
+                menuGroup = "CRATE"
+                shortcut = true
+                perUserInstall = true
+                upgradeUuid = "ace53680-24c0-49c9-b612-c4943c0c193a"
+            }
+
+            macOS {
+                iconFile.set(rootProject.file("packaging/icons/crate.icns"))
+                bundleID = "com.inkcreative.crate"
+            }
+
+            linux {
+                iconFile.set(rootProject.file("packaging/icons/crate-icon-1024.png"))
+            }
         }
     }
 }
